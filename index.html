@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Content Embedder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+            transition: all 0.5s ease;
+            position: relative;
+            min-height: 100vh;
+        }
+
+        #matrix-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background-color: #f7f9fb;
+        }
+
+        #app {
+            position: relative;
+            z-index: 2;
+            background-color: rgba(255, 255, 255, 0.85);
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+            margin: 2rem auto;
+            max-width: 90%;
+        }
+        
+        @media (min-width: 640px) {
+            #app {
+                max-width: 700px;
+            }
+        }
+
+        .iframe-cropper-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            z-index: 40;
+            background-color: white;
+        }
+
+        /* Adjusted height/margin for Wix sites based on previous conversations */
+        .embedded-iframe {
+            width: 100%;
+            height: calc(100vh + 60px); 
+            border: none;
+            transition: opacity 0.5s;
+            margin-top: -60px;
+        }
+
+        /* --- Energy Ball Styling (Updated for Dark Green Crystal) --- */
+        .energy-ball {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            /* Darker green, crystalline gradient */
+            background: radial-gradient(circle at 30% 30%, #32CD32, #228B22, #0A4A0A); /* Vibrant to dark green */
+            border-radius: 50%;
+            cursor: pointer;
+            /* Emerald green glow */
+            box-shadow: 0 0 15px rgba(50, 205, 50, 0.8), 
+                        0 0 30px rgba(34, 139, 34, 0.8), 
+                        0 0 50px rgba(10, 74, 10, 0.5),
+                        0 0 70px rgba(50, 205, 50, 0.3);
+            animation: pulse 2s infinite ease-in-out alternate, rotate 10s infinite linear;
+            transition: all 0.5s ease-in-out;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        /* Gold Electric Effect inside the ball (remains) */
+        .energy-ball::before {
+            content: '';
+            position: absolute;
+            top: -10%; 
+            left: -10%;
+            width: 120%;
+            height: 120%;
+            border-radius: 50%;
+            background: 
+                radial-gradient(circle at 70% 30%, rgba(255, 215, 0, 0.4) 0%, transparent 20%), 
+                repeating-radial-gradient(circle at center, 
+                    transparent 0%, 
+                    transparent 4%, 
+                    rgba(255, 190, 0, 0.6) 5%, 
+                    rgba(255, 160, 0, 0.3) 6%, 
+                    transparent 7%,
+                    transparent 10%,
+                    rgba(255, 223, 0, 0.5) 11%, 
+                    transparent 12%
+                );
+            background-size: 200% 200%, 200% 200%;
+            background-position: 0% 0%, 50% 50%;
+            animation: 
+                thunder-flicker 0.8s infinite alternate ease-in-out,
+                thunder-pan 15s infinite linear,
+                thunder-rotate 10s infinite reverse linear;
+            filter: blur(2px) brightness(1.2);
+            opacity: 0.8;
+            z-index: 5;
+        }
+
+        /* Secondary electric layer for more depth (remains) */
+        .energy-ball::after {
+            content: '';
+            position: absolute;
+            top: 5%;
+            left: 5%;
+            width: 90%;
+            height: 90%;
+            border-radius: 50%;
+            background: 
+                repeating-radial-gradient(circle at top left, 
+                    transparent 0%, 
+                    transparent 8%, 
+                    rgba(255, 230, 0, 0.3) 9%, 
+                    rgba(255, 200, 0, 0.1) 10%, 
+                    transparent 11%
+                );
+            background-size: 150% 150%;
+            animation: 
+                thunder-flicker 1s infinite alternate ease-in-out,
+                thunder-pan 12s infinite reverse linear;
+            filter: blur(1px) brightness(1.1);
+            opacity: 0.6;
+            z-index: 6;
+        }
+
+
+        .energy-ball > .ball-label {
+            position: relative;
+            z-index: 15;
+            color: white; 
+            animation: counter-rotate 10s infinite linear;
+        }
+
+        /* Adjust pulse animation to new green colors */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 10px rgba(50, 205, 50, 0.8), 0 0 20px rgba(34, 139, 34, 0.8); }
+            100% { transform: scale(1.05); box-shadow: 0 0 20px rgba(50, 205, 50, 1), 0 0 40px rgba(34, 139, 34, 1), 0 0 70px rgba(10, 74, 10, 0.7); }
+        }
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes counter-rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(-360deg); }
+        }
+        @keyframes thunder-flicker {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(0.98); opacity: 0.95; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+        @keyframes thunder-pan {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 200% 200%; }
+        }
+        @keyframes thunder-rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* --- Holographic Button Styles (Dark Green remains) --- */
+        .holographic-button {
+            position: relative;
+            background: rgba(0, 20, 0, 0.8);
+            border: 1px solid rgba(0, 255, 0, 0.8);
+            color: #00FF00;
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.9);
+            overflow: hidden; 
+            transition: all 0.3s ease-in-out;
+        }
+
+        .holographic-button:hover {
+            background: rgba(0, 40, 0, 0.9);
+            box-shadow: 0 0 25px rgba(0, 255, 0, 0.8), inset 0 0 15px rgba(0, 255, 0, 0.6);
+            transform: scale(1.02);
+        }
+
+        .holographic-button::before,
+        .holographic-button::after {
+            content: '';
+            position: absolute;
+            background: rgba(0, 255, 0, 0.8);
+            animation: holographic-lines 4s infinite linear;
+            filter: blur(1px);
+        }
+
+        .holographic-button::before {
+            top: 0;
+            left: -100%;
+            width: 200%;
+            height: 2px;
+            transform: skewX(-45deg);
+            background: linear-gradient(to right, transparent, rgba(0, 255, 0, 0.9), transparent);
+            animation-delay: 0s;
+        }
+
+        .holographic-button::after {
+            bottom: 0;
+            right: -100%;
+            width: 200%;
+            height: 2px;
+            transform: skewX(45deg);
+            background: linear-gradient(to left, transparent, rgba(0, 255, 0, 0.9), transparent);
+            animation-delay: 2s;
+        }
+
+        @keyframes holographic-lines {
+            0% { transform: translateX(0) skewX(-45deg); }
+            50% { transform: translateX(100%) skewX(-45deg); }
+            100% { transform: translateX(0) skewX(-45deg); }
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+    <canvas id="matrix-canvas"></canvas>
+
+    <div id="app" class="flex flex-col items-center p-4 sm:p-8">
+
+        <header id="initial-header" class="w-full max-w-4xl text-center transition-all duration-500 ease-in-out">
+            <h1 class="text-4xl font-extrabold text-gray-900 mb-2">Thank you for your interest in our digital products.</h1>
+            <p class="text-gray-600 mb-6" id="header-text">Click the portal below to reveal the options.</p>
+
+            <div id="animation-launcher" class="mt-8 flex justify-center transition-opacity duration-300">
+                <div class="energy-ball flex items-center justify-center text-white font-bold text-center text-lg shadow-2xl">
+                    <span class="ball-label">Click Me</span>
+                </div>
+            </div>
+
+            <div id="button-group-wrapper" class="hidden flex flex-col sm:flex-row gap-4 justify-center transition-all duration-500 ease-out mt-8 opacity-0 transform translate-y-4">
+                
+                <button id="embed-pms-button" class="
+                    px-6 py-3 font-bold text-lg rounded-xl shadow-lg 
+                    w-full sm:w-auto holographic-button
+                ">
+                    Download
+                </button>
+                
+                <button id="embed-reg-button" class="
+                    px-6 py-3 font-bold text-lg rounded-xl shadow-lg 
+                    w-full sm:w-auto holographic-button
+                ">
+                    Register Now
+                </button>
+
+                <button id="message-us-button" class="
+                    px-6 py-3 font-bold text-lg rounded-xl shadow-lg 
+                    w-full sm:w-auto holographic-button
+                ">
+                    Message Us (Messenger)
+                </button>
+            </div>
+            
+            <div id="loading-spinner" class="mt-8 hidden">
+                <div class="flex items-center justify-center space-x-2">
+                    <svg class="animate-spin h-5 w-5 text-blue-600" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span class="text-gray-600">Loading Content...</span>
+                </div>
+            </div>
+            
+        </header>
+
+        <div id="iframe-container" class="w-full mt-4 transition-all duration-500 ease-in-out hidden">
+            </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? initialAuthToken : null;
+        
+        if (Object.keys(firebaseConfig).length > 0) {
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            setLogLevel('debug');
+
+            const authenticate = async () => {
+                const maxRetries = 3;
+                let delay = 1000;
+                for (let i = 0; i < maxRetries; i++) {
+                    try {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                        return;
+                    } catch (error) {
+                        if (i < maxRetries - 1) {
+                            console.warn(`Firebase authentication failed (Attempt ${i + 1}/${maxRetries}). Retrying in ${delay / 1000}s...`, error);
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2;
+                        } else {
+                            console.error("Firebase authentication error after all retries:", error);
+                        }
+                    }
+                }
+            };
+            authenticate();
+        } else {
+            console.warn("Firebase configuration not found. Skipping initialization.");
+        }
+    </script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const launcher = document.getElementById('animation-launcher');
+            const buttonGroupWrapper = document.getElementById('button-group-wrapper');
+            const headerText = document.getElementById('header-text');
+
+            const embedPmsButton = document.getElementById('embed-pms-button');
+            const embedRegButton = document.getElementById('embed-reg-button');
+            const messageUsButton = document.getElementById('message-us-button');
+
+            const iframeContainer = document.getElementById('iframe-container');
+            const header = document.getElementById('initial-header');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            
+            const pmsUrl = 'https://alphamedassistance.wixsite.com/rxstockspro';
+            const registrationUrl = 'https://alphamedassistance.wixsite.com/registration';
+            // MODIFIED: Ginamit na ang direct Messenger link
+            const messengerUrl = 'https://m.me/61578341193853';
+
+            let resetTimer = null;
+            const RESET_DELAY_MS = 5000;
+
+            const resetLauncher = () => {
+                if (!buttonGroupWrapper.classList.contains('hidden')) {
+                    buttonGroupWrapper.classList.remove('opacity-100', 'translate-y-0');
+                    buttonGroupWrapper.classList.add('opacity-0', 'translate-y-4');
+                    
+                    launcher.classList.remove('hidden');
+                    launcher.classList.add('opacity-0');
+                    
+                    setTimeout(() => {
+                        buttonGroupWrapper.classList.add('hidden');
+                        launcher.classList.remove('opacity-0');
+                        headerText.textContent = "Click the portal below to reveal the options.";
+                    }, 300);
+                }
+            };
+
+            const startResetTimer = () => {
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(resetLauncher, RESET_DELAY_MS);
+            };
+
+            launcher.addEventListener('click', () => {
+                clearTimeout(resetTimer);
+
+                launcher.classList.add('opacity-0');
+                
+                buttonGroupWrapper.classList.remove('hidden', 'opacity-0', 'translate-y-4');
+                
+                setTimeout(() => {
+                    launcher.classList.add('hidden');
+                    buttonGroupWrapper.classList.add('opacity-100', 'translate-y-0');
+                    headerText.textContent = "Select one of the actions below:";
+                    startResetTimer();
+                }, 300);
+            });
+
+            [embedPmsButton, embedRegButton, messageUsButton].forEach(button => {
+                button.addEventListener('click', () => {
+                    clearTimeout(resetTimer);
+                });
+            });
+
+
+            const loadIframe = (embedUrl) => {
+                loadingSpinner.classList.remove('hidden');
+                embedPmsButton.disabled = true;
+                embedRegButton.disabled = true;
+                messageUsButton.disabled = true;
+                clearTimeout(resetTimer);
+
+                header.classList.add('opacity-0', 'transform', '-translate-y-4');
+                
+                const iframeWrapper = document.createElement('div');
+                iframeWrapper.classList.add('iframe-cropper-wrapper'); 
+
+                const iframe = document.createElement('iframe');
+                iframe.src = embedUrl;
+                iframe.id = 'embedded-link';
+                iframe.classList.add('embedded-iframe');
+                iframe.style.opacity = '0';
+
+                iframe.onload = () => {
+                    loadingSpinner.classList.add('hidden');
+                    iframe.style.opacity = '1';
+                };
+                
+                iframe.onerror = () => {
+                     loadingSpinner.classList.add('hidden');
+                     iframeContainer.innerHTML = '<p class="text-red-500 p-4 bg-red-100 rounded-lg">Error loading content. The external site may prevent embedding (due to X-Frame-Options or CSP headers).</p>';
+                     console.error("Iframe failed to load. Check console for potential security errors (X-Frame-Options/CSP).");
+                };
+
+                iframeWrapper.appendChild(iframe);
+                iframeContainer.appendChild(iframeWrapper);
+
+                const exitButton = document.createElement('button');
+                exitButton.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                `;
+                exitButton.classList.add(
+                    'fixed', 'top-4', 'right-4', 'z-50', 'bg-red-500', 'text-white', 'p-3', 
+                    'rounded-full', 'shadow-xl', 'hover:bg-red-600', 'transition', 
+                    'flex', 'items-center', 'justify-center'
+                );
+                exitButton.onclick = () => window.location.reload(); 
+                
+                setTimeout(() => {
+                    header.classList.add('hidden');
+                    iframeContainer.classList.remove('hidden');
+                    document.body.appendChild(exitButton);
+                    
+                    document.body.classList.add('overflow-hidden');
+                    document.body.classList.remove('p-4', 'sm:p-8');
+                    document.body.classList.add('p-0');
+
+                }, 500);
+            };
+
+            embedPmsButton.addEventListener('click', () => loadIframe(pmsUrl));
+            embedRegButton.addEventListener('click', () => loadIframe(registrationUrl));
+            
+            // MODIFIED: Redirects to Messenger URL in a new tab
+            messageUsButton.addEventListener('click', () => {
+                window.open(messengerUrl, '_blank'); 
+            });
+
+
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let columns, drops;
+            const fontSize = 16;
+            const characters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!@#$%^&*()_+-=[]{}|;:",./<>?`~';
+
+            const resizeCanvas = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                columns = Math.floor(canvas.width / fontSize);
+                drops = [];
+                for (let i = 0; i < columns; i++) {
+                    drops[i] = 1;
+                }
+            };
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            const drawMatrix = () => {
+                ctx.fillStyle = 'rgba(247, 249, 251, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = '#0F0';
+                ctx.font = `${fontSize}px monospace`;
+
+                for (let i = 0; i < drops.length; i++) {
+                    const text = characters.charAt(Math.floor(Math.random() * characters.length));
+                    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+                    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+
+                    drops[i]++;
+                }
+            };
+
+            setInterval(drawMatrix, 33);
+        });
+    </script>
+</body>
+</html>
